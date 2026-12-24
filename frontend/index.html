@@ -1,0 +1,64 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Salgado D'Ouro</title>
+<style>
+:root{--bg:#17120c;--p:#231c12;--t:#f5ecd9;--g:#e0ab3a;--ok:#5fc47d;--no:#f07262}
+body{margin:0 auto;max-width:960px;padding:16px;background:var(--bg);color:var(--t);font:16px system-ui,sans-serif}
+h1,h2{font-family:Georgia,serif;color:var(--g)}h1{border-bottom:3px double var(--g)}
+section{background:var(--p);border-radius:10px;padding:14px;margin:12px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+input,button{font:inherit;padding:8px;border-radius:6px;border:1px solid var(--g);background:var(--bg);color:var(--t);box-sizing:border-box}
+label input:not([type=checkbox]){display:block;width:100%}button{cursor:pointer}.fila input{width:22%}
+b{display:block;font-size:1.3em}progress{width:100%;accent-color:var(--g)}svg{width:100%}
+#detalle{display:none}
+@media print{:root{--bg:#fff;--p:#fff;--t:#000;--g:#765200;--ok:#176b32;--no:#a32015}.no{display:none}#detalle{display:block}}
+</style>
+<h1>Salgado D’Ouro</h1>
+<p id="msg" role="alert"></p>
+<section class="no"><h2>Su negocio</h2><div class="grid" id="campos"></div>
+<p><label><input type="checkbox" id="automatico"> Modo automático (calcular según la meta)</label><br>
+<label><input type="checkbox" id="usarFuturas"> Escenario con cuotas futuras</label></p>
+<input type="range" id="rango" min="0" max="500" aria-label="Unidades por día"> <button id="reset">Restaurar valores</button></section>
+<section class="no"><h2>Productos adicionales</h2><p>Nombre, compra, venta, cantidad por día</p><div id="prods"></div><button id="add">Agregar producto</button></section>
+<section class="no"><h2>Venta real del día</h2><input type="date" id="fecha"> <input type="number" id="vend" min="0" placeholder="Unidades"> <button id="reg">Guardar venta</button></section>
+<section><h2>Resultado simulado</h2><div class="grid" id="res"></div><p id="lim"></p><progress id="barra" max="100"></progress></section>
+<section><h2>Real contra lo necesario (acumulado del mes)</h2><svg id="chart" viewBox="0 0 320 170" role="img" aria-label="Ventas reales y necesarias"></svg><p><span style="color:var(--g)">Línea dorada: necesario.</span> <span style="color:var(--ok)">Línea verde: real.</span></p></section>
+<button class="no" id="ver">Ver análisis de la empresa</button>
+<section id="detalle"><h2>Análisis de la empresa</h2><p id="hoy"></p><ul id="informe"></ul><p><small>Simulación de apoyo, no es un resultado contable.</small></p><button class="no" onclick="print()">Imprimir o guardar PDF</button></section>
+<script>
+const API='http://localhost:8080/api',$=id=>document.getElementById(id);
+const campos={precio:'Precio de venta',costo:'Costo por unidad',dias:'Días por mes',meta:'Meta personal mensual',cuotas:'Cuotas actuales',cuotasFuturas:'Cuotas futuras (total)',otros:'Otros gastos',limite:'Límite anual',unidades:'Salgados por día (manual)'};
+let c,t;
+const R=n=>n.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const d=new Date(),hoy=new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
+async function api(u,m='GET',b){const r=await fetch(API+u,{method:m,headers:{'Content-Type':'application/json'},body:b&&JSON.stringify(b)});if(!r.ok)throw Error((await r.json()).message||'Revise los datos');const x=await r.text();return x?JSON.parse(x):null}
+const fallo=e=>$('msg').textContent='No se pudo completar. Revise los datos y que el backend esté encendido. '+e.message;
+function pintar(){
+ for(const k in campos)$(k).value=c[k];
+ $('rango').value=c.unidades;$('automatico').checked=c.automatico;$('usarFuturas').checked=c.usarFuturas;
+ $('prods').replaceChildren(...c.productos.map((p,i)=>{const f=document.createElement('p');f.className='fila';
+  for(const k of ['nombre','compra','venta','cantidad']){const e=document.createElement('input');e.type=k=='nombre'?'text':'number';e.value=p[k];e.min=0;e.ariaLabel=k;e.oninput=()=>{p[k]=k=='nombre'?e.value:+e.value;cambio()};f.append(e)}
+  const g=document.createElement('small');g.textContent=` Ganancia: ${R(p.venta-p.compra)}/u, ${R((p.venta-p.compra)*p.cantidad)}/día, ${R((p.venta-p.compra)*p.cantidad*c.dias)}/mes. Factura ${R(p.venta*p.cantidad*c.dias)}/mes `;
+  const x=document.createElement('button');x.textContent='Eliminar';x.onclick=()=>{c.productos.splice(i,1);pintar();cambio()};f.append(g,x);return f}));
+}
+function cambio(){clearTimeout(t);t=setTimeout(async()=>{try{await api('/config','PUT',c);await calcular()}catch(e){fallo(e)}},300)}
+async function calcular(){
+ const r=await api('/analisis?mes='+hoy.slice(0,7),'POST',c);$('msg').textContent=r.necesarias==null?'Sin margen: la meta no es alcanzable.':'';
+ const k=[['Salgados necesarios por día',r.necesarias??'—'],['Producción diaria / mensual',r.unidades+' / '+r.unidades*c.dias],['Facturación diaria',R((r.factSalgados+r.factExtras)/c.dias)],['Facturación salgados (mes)',R(r.factSalgados)],['Facturación adicionales',R(r.factExtras)],['Costo de producción',R(r.costoSalgados)],['Costo de reventa',R(r.costoExtras)],['Ganancia salgados',R(r.gananciaSalgados)],['Ganancia adicionales',R(r.gananciaExtras)],['Cuotas y otros gastos',R(r.compromisos)],['Disponible por día',R(r.diaria)],['Disponible por mes',R(r.disponible)],['Disponible por año',R(r.anualDisponible)]];
+ $('res').innerHTML=k.map(([a,v])=>`<div>${a}<b>${v}</b></div>`).join('');
+ $('lim').textContent=`Facturación anual ${R(r.factAnual)} (promedio permitido ${R(c.limite/12)}/mes). Uso: ${r.usoLimite.toFixed(0)}%. Saldo: ${R(r.saldoLimite)}.`;
+ $('lim').style.color=r.usoLimite>100?'var(--no)':r.usoLimite>80?'var(--g)':'var(--ok)';$('barra').value=Math.min(r.usoLimite,100);
+ const n=r.necesarias||0,N=Math.max(c.dias,r.realAcum.length),max=Math.max(n*c.dias,...r.realAcum,1),X=i=>10+i*300/N,Y=v=>150-v*130/max;
+ const linea=(a,col)=>`<polyline fill="none" stroke="var(${col})" stroke-width="3" points="${a.map((v,i)=>X(i)+','+Y(v)).join(' ')}"/>`;
+ $('chart').innerHTML=linea(Array.from({length:c.dias+1},(_,i)=>n*i),'--g')+linea([0,...r.realAcum],'--ok')+`<text x="10" y="12" fill="currentColor" font-size="10">${max} unidades</text><text x="10" y="166" fill="currentColor" font-size="10">Día 0 a ${N}</text>`;
+ $('informe').replaceChildren(...r.informe.map(s=>Object.assign(document.createElement('li'),{textContent:s})));
+}
+$('campos').innerHTML=Object.entries(campos).map(([k,v])=>`<label>${v}<input type="number" min="0" step="any" id="${k}"></label>`).join('');
+for(const k in campos)$(k).oninput=e=>{c[k]=+e.target.value;cambio()};
+$('rango').oninput=e=>{c.unidades=+e.target.value;c.automatico=false;$('unidades').value=c.unidades;$('automatico').checked=false;cambio()};
+for(const k of ['automatico','usarFuturas'])$(k).onchange=e=>{c[k]=e.target.checked;cambio()};
+$('add').onclick=()=>{c.productos.push({nombre:'Bebida',compra:0,venta:0,cantidad:0});pintar();cambio()};
+$('reset').onclick=()=>{Object.assign(c,{precio:5,costo:2.5,dias:22,meta:6000,cuotas:1000,cuotasFuturas:3400,usarFuturas:false,otros:0,limite:110000,automatico:true,unidades:100});pintar();cambio()};
+$('reg').onclick=async()=>{try{await api('/ventas','POST',{fecha:$('fecha').value,unidades:+$('vend').value});await calcular()}catch(e){fallo(e)}};
+$('ver').onclick=()=>{$('detalle').style.display='block';$('hoy').textContent='Fecha: '+hoy;$('detalle').scrollIntoView()};
+$('fecha').value=hoy;
+api('/config').then(x=>{c=x;pintar();return calcular()}).catch(fallo);
+</script></html>
