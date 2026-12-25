@@ -4,7 +4,7 @@
 *{box-sizing:border-box}
 body{margin:0 auto;max-width:960px;padding:16px;background:var(--bg);color:var(--t);font:16px system-ui,sans-serif}
 h1,h2{font-family:Georgia,serif;color:var(--g)}h1{border-bottom:3px double var(--g);margin-bottom:4px}
-.sub{opacity:.85;margin-top:0}
+.sub{opacity:.85;margin-top:0}.ajuda{display:block;opacity:.75;font-size:.85em;margin-top:2px}#resumo{font-size:1.15em;line-height:1.5;background:var(--bg);border-left:4px solid var(--g);padding:10px;border-radius:6px}
 section{background:var(--p);border-radius:10px;padding:14px;margin:12px 0}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
 input,button{font:inherit;padding:10px;border-radius:8px;border:1px solid var(--g);background:var(--bg);color:var(--t)}
@@ -18,23 +18,24 @@ b{display:block;font-size:1.3em}progress{width:100%;accent-color:var(--g)}svg{wi
 @media print{:root{--bg:#fff;--p:#fff;--t:#000;--g:#765200;--ok:#176b32;--no:#a32015}.no{display:none}#detalle{display:block}}
 </style>
 <h1>Salgado D’Ouro</h1>
-<p class="sub">Simulador do seu negócio de salgados. Os dados ficam salvos neste aparelho.</p>
+<p class="sub">Conta simples: quanto vender por dia para sobrar o dinheiro que você quer no mês. Os dados ficam salvos neste aparelho.</p><p><b>Como ler:</b> preencha os valores amarelos. A app calcula sozinha em <i>Resultado</i>. Faturamento é tudo que entra; lucro é o que sobra depois dos custos; disponível é o que sobra depois das parcelas.</p>
 <p id="msg" role="alert"></p>
-<section class="no"><h2>Seu negócio</h2><div class="grid" id="campos"></div>
-<p><label><input type="checkbox" id="automatico"> Modo automático (calcular pela meta)</label><br>
-<label><input type="checkbox" id="usarFuturas"> Cenário com parcelas futuras</label></p>
-<input type="range" id="rango" min="0" max="500" aria-label="Unidades por dia"> <button class="sec" id="reset">Restaurar valores</button></section>
-<section class="no"><h2>Produtos adicionais</h2><p>Nome, compra, venda, quantidade por dia</p><div id="prods"></div><button id="add">Adicionar produto</button></section>
-<section class="no"><h2>Venda real do dia</h2><input type="date" id="fecha"> <input type="number" id="vend" min="0" step="1" placeholder="Unidades"> <button id="reg">Salvar venda</button></section>
+<section class="no"><h2>1. Seus números</h2><p>Troque só o que você sabe. Exemplo: preço R$ 5 e custo R$ 2,50 = sobram R$ 2,50 em cada salgado, antes das parcelas.</p><div class="grid" id="campos"></div>
+<p><label><input type="checkbox" id="automatico"> <b>Calcular por mim</b> (recomendado): a app diz quantos vender por dia para atingir a meta</label><br>
+<label><input type="checkbox" id="usarFuturas"> Usar parcelas futuras no lugar das atuais (para testar se as parcelas aumentarem)</label></p>
+<label>Se desligar “Calcular por mim”, escolha aqui quantos salgados por dia quer testar:</label><br><input type="range" id="rango" min="0" max="500" aria-label="Unidades por dia"> <button class="sec" id="reset">Voltar aos valores de exemplo</button></section>
+<section class="no"><h2>2. Outros produtos (opcional)</h2><p>Exemplo: bebida que você compra por R$ 2, vende por R$ 4 e vende 20 por dia. Se não vende outra coisa, deixe vazio.</p><div id="prods"></div><button id="add">Adicionar produto</button></section>
+<section class="no"><h2>3. Quanto vendeu de verdade hoje</h2><p>Escolha a data, escreva quantos salgados vendeu e salve. Isso alimenta o gráfico verde.</p><input type="date" id="fecha"> <input type="number" id="vend" min="0" step="1" placeholder="Quantos vendeu"> <button id="reg">Salvar venda</button></section>
 <section class="no"><h2>Backup dos seus dados</h2><p>Baixe uma cópia para não perder suas vendas se trocar de celular ou limpar o navegador. Para voltar, escolha o arquivo baixado.</p><button id="baixar">Baixar backup</button> <label> Restaurar backup <input type="file" id="restaurar" accept="application/json,.json"></label></section>
-<section><h2>Resultado simulado</h2><div class="grid" id="res"></div><p id="lim"></p><progress id="barra" max="100"></progress></section>
-<section><h2>Real contra o necessário (acumulado do mês)</h2><svg id="chart" viewBox="0 0 320 170" role="img" aria-label="Vendas reais e necessárias"></svg><p><span style="color:var(--g)">Linha dourada: necessário.</span> <span style="color:var(--ok)">Linha verde: real.</span></p></section>
+<section><h2>Resultado: a conta em palavras simples</h2><p id="resumo"></p><div class="grid" id="res"></div><p id="lim"></p><progress id="barra" max="100"></progress></section>
+<section><h2>Gráfico do mês: vendido x necessário</h2><p>Se a linha verde ficar abaixo da dourada, está vendendo menos que o necessário para a meta.</p><svg id="chart" viewBox="0 0 320 170" role="img" aria-label="Vendas reais e necessárias"></svg><p><span style="color:var(--g)">Linha dourada: necessário.</span> <span style="color:var(--ok)">Linha verde: real.</span></p></section>
 <button class="no" id="ver">Ver análise da empresa</button>
 <section id="detalle"><h2>Análise da empresa</h2><p id="hoy"></p><ul id="informe"></ul><p><small>Simulação de apoio, não é um resultado contábil.</small></p><button class="no" onclick="print()">Imprimir ou salvar PDF</button></section>
 <script>
 const $=id=>document.getElementById(id);
 const PADRAO={precio:5,costo:2.5,dias:22,meta:6000,cuotas:1000,cuotasFuturas:3400,usarFuturas:false,otros:0,limite:110000,automatico:true,unidades:100,productos:[]};
-const campos={precio:'Preço de venda (R$)',costo:'Custo por unidade (R$)',dias:'Dias por mês',meta:'Meta pessoal mensal (R$)',cuotas:'Parcelas atuais (R$)',cuotasFuturas:'Parcelas futuras, total (R$)',otros:'Outros gastos (R$)',limite:'Limite anual (R$)',unidades:'Salgados por dia (manual)'};
+const campos={precio:'Preço que o cliente paga por 1 salgado (R$)',costo:'Seu custo para fazer 1 salgado (R$)',dias:'Dias que você vende no mês',meta:'Quanto quer que SOBRE para você por mês (R$)',cuotas:'Parcelas que você paga hoje, por mês (R$)',cuotasFuturas:'Se as parcelas aumentarem: total futuro por mês (R$)',otros:'Outros gastos fixos por mês (R$)',limite:'Limite de faturamento no ano, ex. MEI (R$)',unidades:'Salgados por dia (só no modo manual)'};
+const AJUDA={precio:'Ex.: vende a R$ 5,00',costo:'Ingredientes + embalagem + gás de 1 salgado. Ex.: R$ 2,50',dias:'Ex.: segunda a sábado ≈ 22 dias',meta:'Não é o total que entra: é o que quer guardar/gastar depois de custos e parcelas',cuotas:'Moto, consórcio etc. somados no mês',cuotasFuturas:'Só é usado se marcar a caixinha abaixo',otros:'Aluguel, luz, transporte fixo etc.',limite:'É sobre tudo que ENTRA no ano, não sobre o lucro',unidades:'Ignorado enquanto “Calcular por mim” estiver marcado'};
 const INTEIROS=new Set(['dias','unidades']);
 const R=n=>n.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const d=new Date(),hoy=new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
@@ -105,7 +106,7 @@ function pintar(){
   $('rango').value=c.unidades;$('automatico').checked=c.automatico;$('usarFuturas').checked=c.usarFuturas;
   $('prods').replaceChildren(...c.productos.map((p,i)=>{const f=document.createElement('p');f.className='fila';
     for(const k of['nombre','compra','venta','cantidad']){const e=document.createElement('input');
-      e.type=k=='nombre'?'text':'number';e.value=p[k];e.min=0;e.step=k=='cantidad'?'1':'any';e.ariaLabel=k;
+      e.type=k=='nombre'?'text':'number';e.value=p[k];e.placeholder={nombre:'Nome, ex. Bebida',compra:'Compra R$',venta:'Venda R$',cantidad:'Qtd/dia'}[k];e.min=0;e.step=k=='cantidad'?'1':'any';e.ariaLabel=k;
       e.oninput=()=>{p[k]=k=='nombre'?e.value:(k=='cantidad'?Math.round(+e.value||0):+e.value);cambio()};f.append(e)}
     const g=document.createElement('small');
     g.textContent=` Lucro: ${R(p.venta-p.compra)}/u, ${R((p.venta-p.compra)*p.cantidad)}/dia, ${R((p.venta-p.compra)*p.cantidad*c.dias)}/mês. Fatura ${R(p.venta*p.cantidad*c.dias)}/mês `;
@@ -122,13 +123,22 @@ function cambio(){clearTimeout(t);t=setTimeout(async()=>{
 async function calcular(){
   const r=API?await api('/analisis?mes='+hoy.slice(0,7),'POST',c):analisar(hoy.slice(0,7));
   $('msg').textContent=r.necesarias==null?'Sem margem: a meta não é alcançável.':'';
-  const k=[['Salgados necessários por dia',r.necesarias??'—'],['Produção diária / mensal',r.unidades+' / '+r.unidades*c.dias],
-    ['Faturamento diário',R((r.factSalgados+r.factExtras)/c.dias)],['Faturamento salgados (mês)',R(r.factSalgados)],
-    ['Faturamento adicionais',R(r.factExtras)],['Custo de produção',R(r.costoSalgados)],['Custo de revenda',R(r.costoExtras)],
-    ['Lucro salgados',R(r.gananciaSalgados)],['Lucro adicionais',R(r.gananciaExtras)],['Parcelas e outros gastos',R(r.compromisos)],
-    ['Disponível por dia',R(r.diaria)],['Disponível por mês',R(r.disponible)],['Disponível por ano',R(r.anualDisponible)]];
-  $('res').innerHTML=k.map(([a,v])=>`<div>${a}<b>${v}</b></div>`).join('');
-  $('lim').textContent=`Faturamento anual ${R(r.factAnual)} (média permitida ${R(c.limite/12)}/mês). Uso: ${r.usoLimite.toFixed(0)}%. Saldo: ${R(r.saldoLimite)}.`;
+  $('resumo').textContent=r.necesarias==null?'Atenção: o custo é igual ou maior que o preço, então vender mais não resolve. Aumente o preço ou baixe o custo.':
+   `Para sobrarem ${R(c.meta)} para você no mês, venda ${r.necesarias} salgados por dia (${r.necesarias*c.dias} no mês). Entram ${R(r.factSalgados+r.factExtras)} no mês, saem ${R(r.costoSalgados+r.costoExtras)} de custo e ${R(r.compromisos)} de parcelas/gastos, e sobram ${R(r.disponible)} no mês (${R(r.diaria)} por dia de venda).`;
+  const k=[['1. Vender por dia para atingir a meta',r.necesarias??'—','É o número mais importante'],
+    ['2. Vender no mês',r.unidades*c.dias+' salgados',r.unidades+' por dia x '+c.dias+' dias'],
+    ['3. Dinheiro que ENTRA no mês',R(r.factSalgados+r.factExtras),'Faturamento: ainda não tirou custos'],
+    ['4. Custo para produzir/revender',R(r.costoSalgados+r.costoExtras),'Ingredientes e produtos comprados'],
+    ['5. Sobra antes das parcelas',R(r.gananciaSalgados+r.gananciaExtras),'Lucro bruto do mês'],
+    ['6. Parcelas e gastos fixos',R(r.compromisos),'O que sai todo mês'],
+    ['7. SOBRA para você no mês',R(r.disponible),'Compare com sua meta de '+R(c.meta)],
+    ['Sobra por dia de venda',R(r.diaria),'Item 7 dividido pelos dias'],
+    ['Sobra em 12 meses',R(r.anualDisponible),'Se repetir todo mês'],
+    ['Entra por dia',R((r.factSalgados+r.factExtras)/c.dias),'Faturamento diário'],
+    ['Lucro só dos salgados',R(r.gananciaSalgados),'Sem outros produtos'],
+    ['Lucro só dos outros produtos',R(r.gananciaExtras),'Bebidas etc.']];
+  $('res').innerHTML=k.map(([a,v,h])=>`<div>${a}<b>${v}</b><small class="ajuda">${h}</small></div>`).join('');
+  $('lim').textContent=`Limite do ano: entrariam ${R(r.factAnual)} em 12 meses. O limite é ${R(c.limite)} (média de ${R(c.limite/12)} por mês). Você usaria ${r.usoLimite.toFixed(0)}% do limite${r.saldoLimite>=0?`, ainda restam ${R(r.saldoLimite)}`:` — passa ${R(-r.saldoLimite)} do limite; fale com um contador antes`}.`;
   $('lim').style.color=r.usoLimite>100?'var(--no)':r.usoLimite>80?'var(--g)':'var(--ok)';
   $('barra').value=Math.min(r.usoLimite,100);
   const n=r.necesarias||0,N=Math.max(c.dias,r.realAcum.length),max=Math.max(n*c.dias,...r.realAcum,1),
@@ -139,7 +149,7 @@ async function calcular(){
   $('informe').replaceChildren(...r.informe.map(s=>Object.assign(document.createElement('li'),{textContent:s})));
 }
 $('campos').innerHTML=Object.entries(campos).map(([k,v])=>
-  `<label>${v}<input type="number" min="0" step="${INTEIROS.has(k)?1:'any'}" id="${k}"></label>`).join('');
+  `<label>${v}<input type="number" min="0" step="${INTEIROS.has(k)?1:'any'}" id="${k}"><small class="ajuda">${AJUDA[k]}</small></label>`).join('');
 for(const k in campos)$(k).oninput=e=>{c[k]=INTEIROS.has(k)?Math.round(+e.target.value||0):+e.target.value;cambio()};
 $('rango').oninput=e=>{c.unidades=+e.target.value;c.automatico=false;$('unidades').value=c.unidades;$('automatico').checked=false;cambio()};
 for(const k of['automatico','usarFuturas'])$(k).onchange=e=>{c[k]=e.target.checked;cambio()};
