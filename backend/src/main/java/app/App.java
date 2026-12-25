@@ -13,7 +13,7 @@ import java.util.*;
 @SpringBootApplication
 @RestController
 @RequestMapping("/api")
-@CrossOrigin(origins = "http://localhost:5500")
+@CrossOrigin(origins = "*")
 public class App {
   public record Producto(String nombre, double compra, double venta, int cantidad) {}
   public record Config(double precio, double costo, int dias, double meta, double cuotas,
@@ -37,6 +37,9 @@ public class App {
     exigir(c.productos() != null && c.productos().stream()
         .allMatch(p -> p.compra() >= 0 && p.venta() >= 0 && p.cantidad() >= 0), "Producto inválido");
   }
+
+  @GetMapping("/health")
+  Map<String, String> health() { return Map.of("status", "ok"); }
 
   @GetMapping("/config")
   Config leer() throws Exception {
@@ -84,7 +87,9 @@ public class App {
     Double maxGanancia = maxUnidades == null ? null
         : maxUnidades * margen * c.dias() + extraFact - extraCosto - compromisos;
 
-    var ym = YearMonth.parse(mes);
+    YearMonth ym;
+    try { ym = YearMonth.parse(mes); }
+    catch (Exception e) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Mes invalido, use AAAA-MM"); }
     var reales = db.query("select unidades from venta where fecha between ? and ? order by fecha",
         (r, i) -> r.getInt(1), ym.atDay(1), ym.atEndOfMonth());
     var realAcum = new ArrayList<Integer>();

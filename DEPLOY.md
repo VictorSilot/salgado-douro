@@ -35,3 +35,17 @@ Publicado el frontend, en el celular no habrá backend: falta desplegar
 el backend Java en internet (ej. Render/Railway), base de datos
 persistente, cambiar la URL de la API en `frontend/index.html` y
 agregar inicio de sesión, como dice el LEEME.md.
+
+## Actualización 25 dic 2026 — app funcionando en el celular
+
+El frontend ya no depende del backend: calcula en el navegador y guarda
+configuración y ventas en el propio aparato (localStorage). Sitio:
+https://victorsilot.github.io/salgado-douro/
+
+Backend Java corregido (CORS abierto, escucha en 0.0.0.0, puerto $PORT,
+validación de mes con 400, /api/health) y listo para hospedar por código:
+`Dockerfile` + `render.yaml`. Paso único de Victor si quiere backend en
+internet (opcional): entrar a render.com, "New > Blueprint", elegir este
+repo y tocar Apply; luego abrir el sitio con `?api=https://<url-render>`
+una vez y queda guardado. Ojo: en el plan gratis de Render la base H2 es
+efímera; la persistencia real hoy es el localStorage del celular.

@@ -1,0 +1,6 @@
+services:
+  - type: web
+    name: salgado-douro-api
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
