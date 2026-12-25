@@ -26,6 +26,7 @@ b{display:block;font-size:1.3em}progress{width:100%;accent-color:var(--g)}svg{wi
 <input type="range" id="rango" min="0" max="500" aria-label="Unidades por dia"> <button class="sec" id="reset">Restaurar valores</button></section>
 <section class="no"><h2>Produtos adicionais</h2><p>Nome, compra, venda, quantidade por dia</p><div id="prods"></div><button id="add">Adicionar produto</button></section>
 <section class="no"><h2>Venda real do dia</h2><input type="date" id="fecha"> <input type="number" id="vend" min="0" step="1" placeholder="Unidades"> <button id="reg">Salvar venda</button></section>
+<section class="no"><h2>Backup dos seus dados</h2><p>Baixe uma cópia para não perder suas vendas se trocar de celular ou limpar o navegador. Para voltar, escolha o arquivo baixado.</p><button id="baixar">Baixar backup</button> <label> Restaurar backup <input type="file" id="restaurar" accept="application/json,.json"></label></section>
 <section><h2>Resultado simulado</h2><div class="grid" id="res"></div><p id="lim"></p><progress id="barra" max="100"></progress></section>
 <section><h2>Real contra o necessário (acumulado do mês)</h2><svg id="chart" viewBox="0 0 320 170" role="img" aria-label="Vendas reais e necessárias"></svg><p><span style="color:var(--g)">Linha dourada: necessário.</span> <span style="color:var(--ok)">Linha verde: real.</span></p></section>
 <button class="no" id="ver">Ver análise da empresa</button>
@@ -151,6 +152,18 @@ $('reg').onclick=async()=>{try{
     if(API)await api('/ventas','POST',{fecha,unidades});
     await calcular();
   }catch(e){fallo(e)}};
+$('baixar').onclick=()=>{salvarLocal();
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify({app:'salgado-douro',config:c,vendas},null,2)],{type:'application/json'}));
+  a.download='salgado-douro-backup-'+hoy+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  $('msg').textContent='Backup baixado. Guarde esse arquivo.'};
+$('restaurar').onchange=async e=>{try{
+    const x=JSON.parse(await e.target.files[0].text());
+    if(x.app!=='salgado-douro'||!x.config||typeof x.vendas!=='object'||!x.vendas)throw Error('Arquivo de backup inválido');
+    if(!confirm('Restaurar este backup? Ele substitui os dados atuais deste aparelho.'))return;
+    c={...structuredClone(PADRAO),...x.config};vendas=x.vendas;validar();salvarLocal();pintar();await calcular();
+    $('msg').textContent='Backup restaurado.';
+  }catch(err){fallo(err)}finally{e.target.value=''}};
 $('ver').onclick=()=>{$('detalle').style.display='block';$('hoy').textContent='Data: '+hoy.split('-').reverse().join('/');$('detalle').scrollIntoView()};
 $('fecha').value=hoy;
 pintar();
